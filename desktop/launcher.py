@@ -4,6 +4,11 @@ locale), le serveur waitress, le worker de synchro en tâche de fond, puis
 ouvre la fenêtre desktop (pywebview). Aucune dépendance à `manage.py` —
 tout est piloté programmatiquement pour tourner sans console ni terminal.
 
+Mise à jour automatique (desktop/updater.py) : une nouvelle version est
+téléchargée en tâche de fond dès que le poste a la connexion, puis installée
+à la fermeture de la fenêtre — ou au lancement suivant si l'application a été
+coupée net, avant même de démarrer Django.
+
 Variable d'environnement `STOCKFACT_NO_GUI=1` : ne pas ouvrir la fenêtre,
 rester bloqué en simple serveur HTTP — c'est l'échappatoire utilisée pour
 vérifier la pile Django/waitress d'un build sans interaction graphique.
@@ -126,6 +131,21 @@ def main():
 
     os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.offline"
 
+    updates_enabled = getattr(sys, "frozen", False) and os.environ.get("STOCKFACT_NO_GUI") != "1"
+    if updates_enabled:
+        # Une mise à jour prête mais pas installée (application coupée net,
+        # panne de courant...) : on l'installe maintenant et on relance.
+        try:
+            from desktop import updater
+
+            if updater.apply_pending(data_dir, relaunch=True):
+                log.info("Mise à jour en attente : installation puis relance.")
+                sys.exit(0)
+        except SystemExit:
+            raise
+        except Exception:  # noqa: BLE001 — une mise à jour ratée ne bloque jamais le démarrage
+            log.exception("Installation de la mise à jour en attente impossible.")
+
     try:
         import django
 
@@ -171,6 +191,15 @@ def main():
     sync_worker = SyncWorker()
     sync_worker.start()
 
+    update_worker = None
+    if updates_enabled:
+        from django.conf import settings as django_settings
+
+        from desktop.updater import UpdateWorker
+
+        update_worker = UpdateWorker(data_dir, django_settings.SYNC_BASE_URL)
+        update_worker.start()
+
     url = f"http://127.0.0.1:{port}/"
 
     if os.environ.get("STOCKFACT_NO_GUI") == "1":
@@ -199,15 +228,37 @@ def main():
             icon_path = str(candidate)
 
     window = webview.create_window("Zweey", url, width=1280, height=800)
+    restart_requested = {"value": False}
 
     def _on_closing():
         log.info("Fenêtre fermée — arrêt propre du worker et du serveur.")
         sync_worker.stop()
+        if update_worker is not None:
+            update_worker.stop()
         server.close()
 
     window.events.closing += _on_closing
 
+    if updates_enabled:
+        from apps.sync import app_update
+
+        def _restart_for_update():
+            # Bouton « Redémarrer maintenant » : on ferme la fenêtre ; la
+            # suite de main() installe la mise à jour et relance l'exe.
+            restart_requested["value"] = True
+            window.destroy()
+
+        app_update.set_restart_handler(_restart_for_update)
+
     webview.start(gui="edgechromium", icon=icon_path)
+
+    if updates_enabled:
+        try:
+            from desktop import updater
+
+            updater.apply_pending(data_dir, relaunch=restart_requested["value"])
+        except Exception:  # noqa: BLE001
+            log.exception("Installation de la mise à jour à la fermeture impossible.")
 
 
 if __name__ == "__main__":

@@ -7,11 +7,13 @@ import requests
 from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
-from django.http import Http404
+from django.contrib.auth.decorators import login_required
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext as _
+from django.views.decorators.http import require_GET, require_POST
 from rest_framework import generics, pagination, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -27,6 +29,7 @@ from apps.stock import services as stock_services
 from apps.stock.models import StockLevel, StockMovement
 from apps.tenants.models import BoutiqueAPIToken, ExchangeRate, Membership
 
+from . import app_update
 from .client import SyncClient
 from .forms import ActivationForm
 from .models import DeviceActivation, SyncLog
@@ -733,3 +736,30 @@ def activate_device(request):
                 return redirect("accounts:login")
 
     return render(request, "sync/activate.html", {"form": form, "reactivating": reactivating})
+
+
+# --- Mise à jour automatique du logiciel hors-ligne (voir apps.sync.app_update) ---------
+
+@require_GET
+def app_latest(request):
+    """Public (pas de jeton) : le poste hors-ligne interroge cette adresse dès
+    qu'il a la connexion, avant même d'être activé. Ne renvoie que des
+    informations déjà publiques (la release GitHub de l'exe)."""
+    manifest = app_update.latest_manifest()
+    if manifest is None:
+        return JsonResponse({"version": None})
+    return JsonResponse(manifest)
+
+
+@login_required
+@require_POST
+def app_restart(request):
+    """Bouton « Redémarrer maintenant » du bandeau de mise à jour (poste
+    hors-ligne uniquement) : la fenêtre se ferme, la nouvelle version
+    s'installe et l'application se relance d'elle-même."""
+    if not settings.IS_OFFLINE or app_update.pending_update() is None:
+        return redirect("core:home")
+    if not app_update.request_restart():
+        messages.info(request, _("La nouvelle version s'installera à la fermeture de Zweey."))
+        return redirect("core:home")
+    return render(request, "sync/restarting.html")

@@ -1,0 +1,137 @@
+# Construit l'exe du logiciel hors-ligne à chaque push sur main et le publie
+# dans une release GitHub avec son manifeste latest.json. Le serveur relaie ce
+# manifeste (apps/sync/app_update.py) et les postes hors-ligne se mettent à jour
+# seuls dès qu'ils ont la connexion (desktop/updater.py).
+#
+# Version = 1.<nombre de commits> (scripts/write_build_info.py) : elle augmente
+# toute seule à chaque push. Relancer le workflow sur un même commit ne publie
+# rien de nouveau (la release de cette version existe déjà).
+
+name: Exe hors-ligne
+
+on:
+  push:
+    branches: [main]
+    # Modifications sans effet sur le logiciel installé : pas de nouvelle
+    # version (évite des téléchargements inutiles sur les postes).
+    paths-ignore:
+      - "**.md"
+      - "**/tests/**"
+      - "conftest.py"
+      - "pytest.ini"
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "docker/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: offline-exe
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Récupération du code (historique complet pour la version)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+
+      - name: Version de l'exe
+        run: python scripts/write_build_info.py --github
+
+      - name: Release déjà publiée pour cette version ?
+        id: existing
+        shell: pwsh
+        run: |
+          gh release view "offline-v$env:APP_VERSION" --repo "$env:GITHUB_REPOSITORY" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "La version $env:APP_VERSION est déjà publiée : rien à faire."
+            "skip=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "skip=false" >> $env:GITHUB_OUTPUT
+          }
+          exit 0
+
+      - name: Dépendances
+        if: steps.existing.outputs.skip != 'true'
+        run: python -m pip install -r requirements/offline.txt
+
+      - name: Construction PyInstaller
+        if: steps.existing.outputs.skip != 'true'
+        run: pyinstaller pyinstaller/stock_facturation.spec --noconfirm
+
+      - name: Vérification que l'exe démarre
+        if: steps.existing.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          $env:STOCKFACT_NO_GUI = "1"
+          $proc = Start-Process -FilePath "dist\stock_facturation\stock_facturation.exe" -PassThru
+          $code = "000"
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 2
+            $code = curl.exe -s -o NUL -w "%{http_code}" http://127.0.0.1:8765/
+            if ($code -in @("200", "301", "302")) { break }
+          }
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          if ($code -notin @("200", "301", "302")) {
+            Get-Content "$env:LOCALAPPDATA\Zweey\StockFacturation\launcher.log" -ErrorAction SilentlyContinue
+            throw "L'exe ne répond pas (code HTTP $code)."
+          }
+          Write-Host "L'exe répond (HTTP $code)."
+
+      - name: Archive et manifeste
+        if: steps.existing.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          Compress-Archive -Path "dist\stock_facturation" -DestinationPath "Zweey-Windows.zip" -CompressionLevel Optimal
+          $zip = Get-Item "Zweey-Windows.zip"
+          $sha = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
+          $tag = "offline-v$env:APP_VERSION"
+          $manifest = [ordered]@{
+            version      = $env:APP_VERSION
+            url          = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/Zweey-Windows.zip"
+            sha256       = $sha
+            size         = $zip.Length
+            commit       = $env:APP_COMMIT
+            notes        = (git log -1 --pretty=%s)
+            published_at = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          }
+          $manifest | ConvertTo-Json | Set-Content -Path "latest.json" -Encoding utf8NoBOM
+          Get-Content "latest.json"
+
+      - name: Publication de la release
+        if: steps.existing.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          gh release create "offline-v$env:APP_VERSION" "Zweey-Windows.zip" "latest.json" `
+            --repo "$env:GITHUB_REPOSITORY" `
+            --target "$env:GITHUB_SHA" `
+            --title "Zweey hors-ligne $env:APP_VERSION" `
+            --notes "Mise à jour automatique du logiciel hors-ligne (commit $env:APP_COMMIT). Les postes installés la récupèrent seuls dès qu'ils ont la connexion." `
+            --latest
+
+      - name: Nettoyage des anciennes versions (on garde les 5 dernières)
+        if: steps.existing.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          $releases = gh release list --repo "$env:GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt | ConvertFrom-Json
+          $old = $releases | Where-Object { $_.tagName -like "offline-v*" } | Sort-Object createdAt -Descending | Select-Object -Skip 5
+          foreach ($release in $old) {
+            Write-Host "Suppression de $($release.tagName)"
+            gh release delete $release.tagName --repo "$env:GITHUB_REPOSITORY" --yes --cleanup-tag
+          }

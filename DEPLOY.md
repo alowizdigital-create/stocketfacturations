@@ -159,6 +159,44 @@ docker compose exec db pg_dump -U $POSTGRES_USER $POSTGRES_DB > backup_$(date +%
 
 ---
 
+## Logiciel hors-ligne : mise à jour automatique
+
+Rien à faire à la main : **chaque push sur `main` met à jour les postes hors-ligne.**
+
+1. GitHub Actions (`.github/workflows/offline-exe.yml`) construit l'exe sur une
+   machine Windows, vérifie qu'il démarre, puis le publie dans une release
+   `offline-v1.<nombre de commits>` avec `Zweey-Windows.zip` et un manifeste
+   `latest.json` (version, empreinte SHA-256, taille). Les 5 dernières versions
+   sont gardées. Suivi : onglet **Actions** du dépôt GitHub.
+2. Le serveur relaie ce manifeste sur `/api/v1/sync/app/latest/`
+   (`apps/sync/app_update.py`, mis en cache 10 min). Le bouton « Télécharger pour
+   Windows » de la page d'accueil pointe aussi vers cette dernière version.
+3. Chaque poste hors-ligne vérifie dès qu'il a la connexion (puis toutes les
+   heures), télécharge et contrôle la nouvelle version, affiche « Une nouvelle
+   version est prête », et l'installe à la fermeture de Zweey (ou tout de suite
+   avec « Redémarrer maintenant »). Les données du poste
+   (`%LOCALAPPDATA%\Zweey\StockFacturation`) ne sont jamais touchées ; en cas
+   d'échec de copie, l'ancienne version est remise en place. Journal de la
+   mise à jour : `%LOCALAPPDATA%\Zweey\StockFacturation\updates\update.log`.
+
+Ne déclenchent **pas** de nouvelle version : les modifications limitées aux
+fichiers `.md`, aux tests et aux fichiers Docker.
+
+Variables d'environnement (facultatives) du serveur :
+- `OFFLINE_UPDATES_ENABLED=false` — suspend toutes les mises à jour des postes
+  (par exemple si une version pose problème), sans redéployer de code.
+- `OFFLINE_UPDATES_REPO` — dépôt GitHub des releases (par défaut celui-ci).
+
+Les postes installés **avant** l'arrivée de cette fonctionnalité ne savent pas
+encore se mettre à jour : il faut les réinstaller une fois avec la version
+téléchargée depuis la page d'accueil. Ensuite, tout est automatique.
+
+Construction locale (facultative) : `scripts/build_exe.ps1` écrit la version
+(`scripts/write_build_info.py`) puis lance PyInstaller ; un exe construit
+localement se met à jour comme les autres.
+
+---
+
 ## Notes
 
 - Les certificats TLS et les données Postgres/médias sont stockés dans des
@@ -171,6 +209,5 @@ docker compose exec db pg_dump -U $POSTGRES_USER $POSTGRES_DB > backup_$(date +%
   plat, inexistants ici) — ils ont été remplacés par les fichiers actuels,
   adaptés à la structure réelle du projet (`requirements/online.txt`,
   `docker/entrypoint.sh`, `config.settings.online`).
-- La synchronisation avec la future version offline (.exe) et l'API de synchro
-  (`api.zweey.com`) sont prévues dans une phase ultérieure — non nécessaires
-  pour ce premier déploiement.
+- Le logiciel hors-ligne (.exe) se synchronise avec `https://zweey.com` et se met
+  à jour automatiquement (voir la section ci-dessus).

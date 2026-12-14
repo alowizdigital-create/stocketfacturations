@@ -243,6 +243,17 @@
         </div>
 
         <main class="page">
+            {% if OFFLINE_UPDATE %}
+            <!-- Mise à jour automatique du poste hors-ligne (apps.sync.app_update) -->
+            <div class="alert alert-info d-flex flex-wrap align-items-center gap-2" role="status">
+                <i class="bi bi-arrow-repeat fs-5"></i>
+                <span class="me-auto">{% blocktrans trimmed with version=OFFLINE_UPDATE.version %}Une nouvelle version de Zweey ({{ version }}) est prête. Elle s'installera à la fermeture de l'application.{% endblocktrans %}</span>
+                <form method="post" action="{% url 'sync:app_restart' %}" class="m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-arrow-clockwise"></i> {% trans "Redémarrer maintenant" %}</button>
+                </form>
+            </div>
+            {% endif %}
             {% if messages %}
             {% for message in messages %}
             <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show js-flash-message" role="alert">

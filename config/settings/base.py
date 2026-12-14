@@ -68,6 +68,7 @@ TEMPLATES = [
                 "apps.core.context_processors.is_offline",
                 "apps.core.context_processors.notifications",
                 "apps.core.context_processors.google_auth",
+                "apps.core.context_processors.offline_update",
             ],
         },
     },
@@ -190,3 +191,19 @@ TECHSOFT_WHATSAPP_SENDER = env("TECHSOFT_WHATSAPP_SENDER", default="")
 #   pour tester, ex: http://127.0.0.1:8000/comptes/google/callback/).
 GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", default="")
 GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", default="")
+
+# --- Mise à jour automatique du logiciel hors-ligne ----------------------------
+# Chaque push sur main fait construire l'exe par GitHub Actions
+# (.github/workflows/offline-exe.yml), publié dans une release avec un
+# manifeste latest.json. Le serveur relaie ce manifeste aux postes hors-ligne
+# (apps.sync.app_update, /api/v1/sync/app/latest/), qui se mettent à jour seuls
+# dès qu'ils ont la connexion (desktop/updater.py). OFFLINE_UPDATES_ENABLED=false
+# coupe tout (plus aucun poste ne se met à jour) sans redéployer de code.
+OFFLINE_UPDATES_ENABLED = env.bool("OFFLINE_UPDATES_ENABLED", default=True)
+OFFLINE_UPDATES_REPO = env("OFFLINE_UPDATES_REPO", default="alowizdigital-create/stocketfacturations")
+OFFLINE_UPDATE_MANIFEST_URL = env(
+    "OFFLINE_UPDATE_MANIFEST_URL",
+    default=f"https://github.com/{OFFLINE_UPDATES_REPO}/releases/latest/download/latest.json",
+)
+# Seules les archives servies depuis les releases de ce dépôt sont acceptées.
+OFFLINE_UPDATE_DOWNLOAD_PREFIX = f"https://github.com/{OFFLINE_UPDATES_REPO}/releases/download/"

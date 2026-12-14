@@ -59,7 +59,18 @@ hiddenimports += collect_submodules("openpyxl")
 hiddenimports += [
     "webview.platforms.edgechromium",
     "platformdirs",
+    # Mise à jour automatique : desktop/build_info.py est généré juste avant
+    # le build (scripts/write_build_info.py) et n'est importé qu'à
+    # l'intérieur d'une fonction (apps.sync.app_update.current_version).
+    "desktop.updater",
+    "desktop.build_info",
 ]
+if not (ROOT / "desktop" / "build_info.py").exists():
+    raise SystemExit(
+        "desktop/build_info.py manquant : lancez d'abord `python scripts/write_build_info.py` "
+        "(scripts/build_exe.ps1 le fait), sinon l'exe ne connaîtra pas sa version et "
+        "ne pourra jamais se mettre à jour."
+    )
 
 # Django découvre le dossier `templates/` de chaque app via AppConfig.path
 # (dérivé du __path__ du module importé) et MigrationLoader liste les

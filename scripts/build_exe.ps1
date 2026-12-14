@@ -11,6 +11,11 @@ Write-Host "-- Installation des dependances offline --" -ForegroundColor Cyan
 & ".\venv\Scripts\python.exe" -m pip install -r requirements\offline.txt
 if ($LASTEXITCODE -ne 0) { throw "pip install a echoue." }
 
+Write-Host "-- Version de l'exe (desktop/build_info.py) --" -ForegroundColor Cyan
+$Version = & ".\venv\Scripts\python.exe" scripts\write_build_info.py
+if ($LASTEXITCODE -ne 0) { throw "Ecriture de la version a echoue (git est-il installe ?)." }
+Write-Host "Version : $Version"
+
 Write-Host "-- Nettoyage build/ et dist/ --" -ForegroundColor Cyan
 Remove-Item -Recurse -Force build, dist -ErrorAction SilentlyContinue
 

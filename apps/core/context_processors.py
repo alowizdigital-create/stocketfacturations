@@ -35,3 +35,14 @@ def google_auth(request):
     from apps.accounts.google_oauth import is_configured
 
     return {"GOOGLE_AUTH_CONFIGURED": not settings.IS_OFFLINE and is_configured()}
+
+
+def offline_update(request):
+    """Bandeau « nouvelle version prête » du poste hors-ligne (voir
+    apps.sync.app_update et desktop/updater.py) : une simple lecture de
+    fichier local, uniquement hors-ligne et pour un utilisateur connecté."""
+    if not settings.IS_OFFLINE or not request.user.is_authenticated:
+        return {}
+    from apps.sync.app_update import pending_update
+
+    return {"OFFLINE_UPDATE": pending_update()}

@@ -43,11 +43,22 @@ def landing(request):
     ligne). Le poste offline n'en a pas : il est déjà installé et lié à une
     boutique, on l'envoie directement à la connexion.
 
-    Le bouton de téléchargement du poste offline ne s'affiche que si le
-    fichier existe réellement dans media/ (voir DEPLOY.md pour comment il y
-    arrive) — sinon on préfère ne rien montrer plutôt qu'un lien mort."""
+    Le bouton de téléchargement du poste offline mène à la dernière version
+    publiée (release GitHub) ou, à défaut, au fichier déposé dans media/ ;
+    sans l'un ni l'autre, on préfère ne rien montrer plutôt qu'un lien mort."""
+    from apps.sync.app_update import latest_manifest
+
+    # De préférence la dernière version publiée automatiquement (release
+    # GitHub construite à chaque push, voir apps.sync.app_update) ; à défaut
+    # l'archive déposée à la main dans media/downloads/.
+    manifest = latest_manifest()
     download_path = settings.MEDIA_ROOT / "downloads" / DOWNLOAD_FILENAME
-    download_url = settings.MEDIA_URL + "downloads/" + DOWNLOAD_FILENAME if download_path.exists() else None
+    if manifest:
+        download_url = manifest["url"]
+    elif download_path.exists():
+        download_url = settings.MEDIA_URL + "downloads/" + DOWNLOAD_FILENAME
+    else:
+        download_url = None
     return render(request, "core/landing.html", {"download_url": download_url})
 
 

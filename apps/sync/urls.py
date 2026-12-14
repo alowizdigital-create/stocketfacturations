@@ -7,6 +7,8 @@ app_name = "sync"
 urlpatterns = [
     path("ping/", views.PingView.as_view(), name="ping"),
     path("activate/", views.activate_device, name="activate"),
+    path("app/latest/", views.app_latest, name="app_latest"),
+    path("app/restart/", views.app_restart, name="app_restart"),
 
     path("push/clients/", views.PushClientsView.as_view(), name="push_clients"),
     path("push/stock-movements/", views.PushStockMovementsView.as_view(), name="push_stock_movements"),
