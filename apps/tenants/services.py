@@ -15,7 +15,7 @@ from .models import Boutique, Compte, Membership, Plan, Subscription
 
 @transaction.atomic
 def create_company_with_owner(
-    *, user_model, entreprise_name, boutique_name, devise, email, password=None, country="",
+    *, user_model, entreprise_name, boutique_name, devise, email, password=None, country="", username=None,
 ):
     """Crée l'entreprise, sa boutique par défaut et son administrateur.
     `password=None` laisse un mot de passe inutilisable (voir
@@ -43,6 +43,6 @@ def create_company_with_owner(
     if free_plan:
         Subscription.objects.create(compte=compte, plan=free_plan)
 
-    user = user_model.objects.create_user(email=email, password=password)
+    user = user_model.objects.create_user(email=email, password=password, username=username or None)
     Membership.objects.create(user=user, boutique=boutique, role=Membership.ADMIN_COMPTE)
     return user, boutique

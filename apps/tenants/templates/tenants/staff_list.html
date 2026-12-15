@@ -17,7 +17,7 @@
     <div class="d-flex gap-2" style="max-width: 420px;">
         <div class="position-relative flex-grow-1">
             <i class="bi bi-search pos-search-icon"></i>
-            <input type="text" name="q" value="{{ query }}" class="form-control ps-5" placeholder="{% trans 'Rechercher un employé (nom, email)...' %}">
+            <input type="text" name="q" value="{{ query }}" class="form-control ps-5" placeholder="{% trans 'Rechercher un employé (nom, identifiant, email)...' %}">
         </div>
         <button type="submit" class="btn btn-outline-secondary" title="{% trans 'Rechercher' %}"><i class="bi bi-search"></i></button>
         {% if query %}
@@ -34,7 +34,7 @@
             <tr>
                 <td>
                     <div class="fw-semibold">{{ m.user.get_full_name|default:m.user.email }}</div>
-                    <div class="text-muted small">{{ m.user.email }}</div>
+                    <div class="text-muted small">{% if m.user.username %}<i class="bi bi-person-badge"></i> {{ m.user.username }} · {% endif %}{{ m.user.email }}</div>
                 </td>
                 <td class="d-none d-md-table-cell">{{ m.boutique.name }}</td>
                 <td><span class="badge-status badge-purple">{{ m.get_role_display }}</span></td>

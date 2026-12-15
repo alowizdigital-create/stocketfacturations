@@ -47,7 +47,7 @@ def test_signup_form_defaults_to_cameroon(client):
 def test_signup_with_cameroon_overrides_devise(client):
     response = client.post(reverse("tenants:signup"), {
         "entreprise_name": "Douala SARL", "boutique_name": "Akwa", "country": "CM", "devise": "XOF",
-        "email": "d@test.com", "password": "482915", "password_confirm": "482915",
+        "email": "d@test.com", "username": "dtest", "password": "482915", "password_confirm": "482915",
     })
     assert response.status_code == 302
     boutique = Boutique.objects.get(compte__name="Douala SARL")

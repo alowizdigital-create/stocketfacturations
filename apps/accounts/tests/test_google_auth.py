@@ -215,7 +215,7 @@ def test_signup_form_still_works_end_to_end(client):
     toujours par le même service partagé et fonctionne à l'identique."""
     response = client.post(reverse("tenants:signup"), {
         "entreprise_name": "Classique SA", "boutique_name": "Boutique", "devise": "XOF",
-        "email": "classique@test.com", "password": "482915", "password_confirm": "482915",
+        "email": "classique@test.com", "username": "classique", "password": "482915", "password_confirm": "482915",
     })
     assert response.status_code == 302 and response.url == reverse("core:home")
     user = User.objects.get(email="classique@test.com")

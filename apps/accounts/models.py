@@ -36,6 +36,10 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True)
+    # Identifiant de connexion court (avec le code PIN), unique sur toute la
+    # plateforme, toujours en minuscules — voir apps.accounts.username.
+    # Facultatif : les comptes qui n'en ont pas se connectent avec l'e-mail.
+    username = models.CharField(_("nom d'utilisateur"), max_length=30, unique=True, null=True, blank=True)
     first_name = models.CharField(max_length=150, blank=True)
     last_name = models.CharField(max_length=150, blank=True)
     phone = models.CharField(max_length=30, blank=True)

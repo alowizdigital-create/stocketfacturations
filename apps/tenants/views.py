@@ -46,6 +46,7 @@ def signup(request):
                 email=data["email"],
                 password=data["password"],
                 country=data["country"],
+                username=data["username"],
             )
             login(request, user)
             request.session["boutique_id"] = str(boutique.id)
@@ -95,6 +96,7 @@ def staff_list(request):
             Q(user__first_name__icontains=query)
             | Q(user__last_name__icontains=query)
             | Q(user__email__icontains=query)
+            | Q(user__username__icontains=query)
         )
     memberships = memberships.order_by("-created_at")
     if not query:
@@ -122,6 +124,7 @@ def staff_create(request):
             with transaction.atomic():
                 user = User.objects.create_user(
                     email=data["email"],
+                    username=data["username"],
                     password=data["password"],
                     first_name=data["first_name"],
                     last_name=data["last_name"],
@@ -129,7 +132,11 @@ def staff_create(request):
                 Membership.objects.create(
                     user=user, boutique=data["boutique"], role=data["role"]
                 )
-            messages.success(request, _("Compte créé pour %(email)s.") % {"email": user.email})
+            messages.success(
+                request,
+                _("Compte créé. %(name)s se connecte avec le nom d'utilisateur « %(username)s » et son code PIN.")
+                % {"name": user.get_full_name() or user.email, "username": user.username},
+            )
             return redirect("tenants:staff_list")
     else:
         form = StaffCreateForm(compte=request.compte)

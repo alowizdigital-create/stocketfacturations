@@ -119,7 +119,7 @@ def test_admin_login_is_throttled(client):
 def test_signup_requires_pin(client):
     data = {
         "entreprise_name": "E", "boutique_name": "B", "devise": "XAF", "country": "",
-        "email": "new@test.com", "password": "motdepasse123", "password_confirm": "motdepasse123",
+        "email": "new@test.com", "username": "Nouveau.Gerant", "password": "motdepasse123", "password_confirm": "motdepasse123",
     }
     r = client.post(reverse("tenants:signup"), data)
     assert r.status_code == 200 and not User.objects.filter(email="new@test.com").exists()
@@ -127,7 +127,8 @@ def test_signup_requires_pin(client):
     data.update(password="482915", password_confirm="482915")
     r = client.post(reverse("tenants:signup"), data)
     assert User.objects.filter(email="new@test.com").exists()
-    assert User.objects.get(email="new@test.com").check_password("482915")
+    created = User.objects.get(email="new@test.com")
+    assert created.check_password("482915") and created.username == "nouveau.gerant"
 
 
 @pytest.mark.django_db
@@ -143,7 +144,7 @@ def test_staff_create_requires_pin(client):
     Membership.objects.create(user=admin, boutique=boutique, role=Membership.ADMIN_COMPTE)
     client.force_login(admin)
     data = {
-        "first_name": "Ali", "last_name": "", "email": "emp@test.com",
+        "first_name": "Ali", "last_name": "", "email": "emp@test.com", "username": "ali.bta",
         "boutique": str(boutique.id), "role": Membership.CAISSIER,
         "password": "1234", "password_confirm": "1234",
     }
@@ -152,7 +153,9 @@ def test_staff_create_requires_pin(client):
     data.update(password="7351", password_confirm="7351")
     client.post(reverse("tenants:staff_create"), data)
     user = User.objects.filter(email="emp@test.com").first()
-    assert user is not None and user.check_password("7351")
+    assert user is not None and user.check_password("7351") and user.username == "ali.bta"
+    client.logout()
+    assert client.post(reverse("accounts:login"), {"username": "ALI.bta", "password": "7351"}).status_code == 302
 
 
 @pytest.mark.django_db
@@ -171,3 +174,82 @@ def test_password_reset_sets_pin(client):
     client.post(set_url, {"new_password1": "5173", "new_password2": "5173"})
     user.refresh_from_db()
     assert user.check_password("5173")
+
+
+# --- nom d'utilisateur + code PIN -----------------------------------------------------
+
+@pytest.mark.django_db
+def test_login_with_username_and_pin(client):
+    User.objects.create_user(email="ali@test.com", username="ali", password="4829")
+    r = client.post(reverse("accounts:login"), {"username": " Ali ", "password": "4829"})
+    assert r.status_code == 302 and "_auth_user_id" in client.session
+
+
+@pytest.mark.django_db
+def test_login_with_email_still_works(client):
+    User.objects.create_user(email="ali@test.com", username="ali", password="4829")
+    assert client.post(reverse("accounts:login"), {"username": "ali@test.com", "password": "4829"}).status_code == 302
+
+
+@pytest.mark.django_db
+def test_login_page_asks_username(client):
+    html = client.get(reverse("accounts:login")).content.decode()
+    assert "Nom d&#x27;utilisateur" in html or "Nom d'utilisateur" in html
+    assert 'type="email"' not in html
+
+
+@pytest.mark.django_db
+def test_unknown_username_is_refused(client):
+    r = client.post(reverse("accounts:login"), {"username": "personne", "password": "4829"})
+    assert r.status_code == 200 and "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+def test_lockout_shared_between_username_and_email(client):
+    User.objects.create_user(email="ali@test.com", username="ali", password="4829")
+    for i in range(5):
+        ident = "ali" if i % 2 else "ali@test.com"
+        client.post(reverse("accounts:login"), {"username": ident, "password": "0001"})
+    r = client.post(reverse("accounts:login"), {"username": "ali", "password": "4829"})
+    assert r.status_code == 200 and "_auth_user_id" not in client.session
+
+
+@pytest.mark.parametrize("value", ["ab", "ali bta", "élodie", "-ali", "a" * 31, "ali@x"])
+@pytest.mark.django_db
+def test_invalid_usernames(value):
+    from django import forms
+    from apps.accounts.username import validate_username
+    with pytest.raises(forms.ValidationError):
+        validate_username(value)
+
+
+@pytest.mark.django_db
+def test_username_must_be_unique_across_companies():
+    from django import forms
+    from apps.accounts.username import validate_username
+    User.objects.create_user(email="a@test.com", username="ali", password="4829")
+    with pytest.raises(forms.ValidationError):
+        validate_username("ALI")
+
+
+@pytest.mark.django_db
+def test_admin_sets_username_of_existing_employee(client):
+    boutique = BoutiqueFactory()
+    admin = User.objects.create_user(email="adm@test.com", password="4829")
+    Membership.objects.create(user=admin, boutique=boutique, role=Membership.ADMIN_COMPTE)
+    employe = User.objects.create_user(email="old@test.com", password="ancien-mdp-42")
+    m = Membership.objects.create(user=employe, boutique=boutique, role=Membership.CAISSIER)
+    client.force_login(admin)
+    r = client.post(reverse("tenants:staff_update", args=[m.id]), {
+        "username": "Caisse1", "boutique": str(boutique.id), "role": Membership.CAISSIER, "is_active": "on",
+    })
+    assert r.status_code == 302
+    employe.refresh_from_db()
+    assert employe.username == "caisse1"
+
+
+@pytest.mark.django_db
+def test_username_is_synced_to_offline_posts():
+    from apps.sync.serializers import UserPullSerializer
+    user = User.objects.create_user(email="s@test.com", username="sync.user", password="4829")
+    assert UserPullSerializer(user).data["username"] == "sync.user"

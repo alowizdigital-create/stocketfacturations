@@ -8,6 +8,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.core.country_profiles import COUNTRY_CHOICES, DEFAULT_COUNTRY
 from apps.core.currencies import CURRENCY_CHOICES
 from apps.accounts.pin import pin_field
+from apps.accounts.username import username_field, validate_username
 from apps.core.forms import BootstrapFormMixin
 
 from .countries import AFRICAN_COUNTRIES
@@ -34,7 +35,8 @@ class SignupForm(BootstrapFormMixin, forms.Form):
         initial="XAF",
         help_text=_("Toutes les ventes et devis de cette boutique utiliseront cette devise par défaut."),
     )
-    email = forms.EmailField(label=_("Votre email"))
+    email = forms.EmailField(label=_("Votre email"), help_text=_("Sert à retrouver votre code PIN si vous l'oubliez."))
+    username = username_field()
     # first_name = forms.CharField(label="Prénom", max_length=150, required=False)
     # last_name = forms.CharField(label="Nom", max_length=150, required=False)
     password = pin_field(_("Code PIN (4 à 6 chiffres)"), _("Il remplace le mot de passe pour vous connecter."))
@@ -45,6 +47,9 @@ class SignupForm(BootstrapFormMixin, forms.Form):
         if User.objects.filter(email=email).exists():
             raise forms.ValidationError(_("Un compte existe déjà avec cet email."))
         return email
+
+    def clean_username(self):
+        return validate_username(self.cleaned_data["username"])
 
     def clean_password(self):
         password = self.cleaned_data["password"]
@@ -66,7 +71,8 @@ class StaffCreateForm(BootstrapFormMixin, forms.Form):
 
     first_name = forms.CharField(label=_("Prénom"), max_length=150)
     last_name = forms.CharField(label=_("Nom"), max_length=150, required=False)
-    email = forms.EmailField(label=_("Email de l'employé"))
+    username = username_field(label=_("Nom d'utilisateur de l'employé"))
+    email = forms.EmailField(label=_("Email de l'employé"), help_text=_("Sert à retrouver son code PIN s'il l'oublie."))
     boutique = forms.ModelChoiceField(queryset=Boutique.objects.none(), label=_("Boutique"))
     role = forms.ChoiceField(choices=Membership.ROLE_CHOICES, label=_("Rôle"))
     password = pin_field(_("Code PIN initial (4 à 6 chiffres)"), _("À communiquer à l'employé : il s'en servira pour se connecter."))
@@ -83,6 +89,9 @@ class StaffCreateForm(BootstrapFormMixin, forms.Form):
         if User.objects.filter(email=email).exists():
             raise forms.ValidationError(_("Un compte existe déjà avec cet email."))
         return email
+
+    def clean_username(self):
+        return validate_username(self.cleaned_data["username"])
 
     def clean_password(self):
         password = self.cleaned_data["password"]
@@ -173,15 +182,33 @@ class StaffAttachForm(BootstrapFormMixin, forms.Form):
 
 
 class StaffUpdateForm(BootstrapFormMixin, forms.ModelForm):
+    username = username_field(required=False)
+
     class Meta:
         model = Membership
-        fields = ["boutique", "role", "is_active"]
+        fields = ["username", "boutique", "role", "is_active"]
         labels = {"boutique": _("Boutique"), "role": _("Rôle"), "is_active": _("Actif")}
 
     def __init__(self, *args, compte=None, **kwargs):
         super().__init__(*args, **kwargs)
         if compte is not None:
             self.fields["boutique"].queryset = Boutique.objects.filter(compte=compte, is_active=True)
+        if self.instance.pk:
+            self.fields["username"].initial = self.instance.user.username
+
+    def clean_username(self):
+        value = self.cleaned_data.get("username")
+        if not value:
+            return None
+        return validate_username(value, exclude_user=self.instance.user)
+
+    def save(self, commit=True):
+        membership = super().save(commit=commit)
+        user = membership.user
+        if commit and user.username != self.cleaned_data.get("username"):
+            user.username = self.cleaned_data.get("username")
+            user.save(update_fields=["username", "updated_at"])
+        return membership
 
 
 class CompteSettingsForm(BootstrapFormMixin, forms.ModelForm):

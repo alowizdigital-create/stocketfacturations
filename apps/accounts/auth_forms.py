@@ -5,6 +5,7 @@ from django.utils.translation import gettext, gettext_lazy as _
 
 from . import throttle
 from .pin import pin_widget
+from .username import resolve_login
 
 
 class ThrottledLoginMixin:
@@ -12,7 +13,11 @@ class ThrottledLoginMixin:
     e-mail (ou 30 depuis une même adresse IP)."""
 
     def clean(self):
-        email = self.cleaned_data.get("username", "")
+        # Nom d'utilisateur ou e-mail -> e-mail du compte : le blocage compte
+        # les essais ensemble, quelle que soit la façon de s'identifier.
+        email = resolve_login(self.cleaned_data.get("username", ""))
+        if "username" in self.cleaned_data:
+            self.cleaned_data["username"] = email
         ip = throttle.client_ip(self.request)
         wait = throttle.minutes_locked(email, ip)
         if wait:
@@ -33,7 +38,7 @@ class ThrottledLoginMixin:
 class PinAuthenticationForm(ThrottledLoginMixin, AuthenticationForm):
     error_messages = {
         **AuthenticationForm.error_messages,
-        "invalid_login": _("E-mail ou code PIN incorrect."),
+        "invalid_login": _("Nom d'utilisateur ou code PIN incorrect."),
     }
 
 

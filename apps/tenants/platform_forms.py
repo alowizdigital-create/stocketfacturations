@@ -4,6 +4,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.pin import pin_field
+from apps.accounts.username import HELP as USERNAME_HELP, validate_username
 from apps.core.forms import BootstrapFormMixin
 
 User = get_user_model()
@@ -17,14 +18,22 @@ class PlatformUserForm(BootstrapFormMixin, forms.ModelForm):
 
     class Meta:
         model = User
-        fields = ["email", "first_name", "last_name", "phone", "is_active"]
+        fields = ["username", "email", "first_name", "last_name", "phone", "is_active"]
+        help_texts = {"username": USERNAME_HELP}
         labels = {
-            "email": _("Adresse e-mail (identifiant de connexion)"),
+            "username": _("Nom d'utilisateur (connexion avec le code PIN)"),
+            "email": _("Adresse e-mail (connexion et code PIN oublié)"),
             "first_name": _("Prénom"),
             "last_name": _("Nom"),
             "phone": _("Téléphone"),
             "is_active": _("Compte actif (peut se connecter)"),
         }
+
+    def clean_username(self):
+        value = self.cleaned_data.get("username")
+        if not value:
+            return None
+        return validate_username(value, exclude_user=self.instance)
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()

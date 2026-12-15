@@ -168,6 +168,8 @@ def _upsert_user(items, compte_id):
             id=item["id"],
             defaults={
                 "email": item["email"], "password": item["password"],
+                # Absent si le serveur est plus ancien que ce poste.
+                "username": item.get("username") or None,
                 "first_name": item.get("first_name", ""), "last_name": item.get("last_name", ""),
                 "is_active": item.get("is_active", True),
             },
