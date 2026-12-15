@@ -78,11 +78,10 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 AUTH_USER_MODEL = "accounts.User"
 
+# Le « mot de passe » est un code PIN de 4 à 6 chiffres (apps.accounts.pin),
+# protégé par un blocage après 5 essais ratés (apps.accounts.throttle).
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
-    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
-    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    {"NAME": "apps.accounts.pin.PinValidator"},
 ]
 
 # Expiration par inactivité (pas depuis la connexion) : SESSION_SAVE_EVERY_REQUEST

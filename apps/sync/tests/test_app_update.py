@@ -57,7 +57,12 @@ def test_is_newer(candidate, current, expected):
     assert app_update.is_newer(candidate, current) is expected
 
 
-def test_current_version_without_build_info_is_zero():
+def test_current_version_without_build_info_is_zero(monkeypatch):
+    # build_info.py existe après un build local de l'exe : on le masque.
+    import sys
+    import desktop
+    monkeypatch.setitem(sys.modules, "desktop.build_info", None)
+    monkeypatch.delattr(desktop, "build_info", raising=False)
     assert app_update.current_version() == "0"
 
 

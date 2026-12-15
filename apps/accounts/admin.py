@@ -1,7 +1,11 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
+from .auth_forms import AdminPinAuthenticationForm
 from .models import User
+
+# /admin/ : même blocage après codes faux que la connexion normale.
+admin.site.login_form = AdminPinAuthenticationForm
 
 
 @admin.register(User)

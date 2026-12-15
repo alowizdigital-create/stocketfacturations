@@ -7,6 +7,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.country_profiles import COUNTRY_CHOICES, DEFAULT_COUNTRY
 from apps.core.currencies import CURRENCY_CHOICES
+from apps.accounts.pin import pin_field
 from apps.core.forms import BootstrapFormMixin
 
 from .countries import AFRICAN_COUNTRIES
@@ -36,8 +37,8 @@ class SignupForm(BootstrapFormMixin, forms.Form):
     email = forms.EmailField(label=_("Votre email"))
     # first_name = forms.CharField(label="Prénom", max_length=150, required=False)
     # last_name = forms.CharField(label="Nom", max_length=150, required=False)
-    password = forms.CharField(label=_("Mot de passe"), widget=forms.PasswordInput)
-    password_confirm = forms.CharField(label=_("Confirmer le mot de passe"), widget=forms.PasswordInput)
+    password = pin_field(_("Code PIN (4 à 6 chiffres)"), _("Il remplace le mot de passe pour vous connecter."))
+    password_confirm = pin_field(_("Confirmer le code PIN"))
 
     def clean_email(self):
         email = self.cleaned_data["email"].lower()
@@ -54,7 +55,7 @@ class SignupForm(BootstrapFormMixin, forms.Form):
         cleaned = super().clean()
         if cleaned.get("password") and cleaned.get("password_confirm"):
             if cleaned["password"] != cleaned["password_confirm"]:
-                self.add_error("password_confirm", _("Les mots de passe ne correspondent pas."))
+                self.add_error("password_confirm", _("Les deux codes PIN ne correspondent pas."))
         return cleaned
 
 
@@ -68,8 +69,8 @@ class StaffCreateForm(BootstrapFormMixin, forms.Form):
     email = forms.EmailField(label=_("Email de l'employé"))
     boutique = forms.ModelChoiceField(queryset=Boutique.objects.none(), label=_("Boutique"))
     role = forms.ChoiceField(choices=Membership.ROLE_CHOICES, label=_("Rôle"))
-    password = forms.CharField(label=_("Mot de passe initial"), widget=forms.PasswordInput)
-    password_confirm = forms.CharField(label=_("Confirmer le mot de passe"), widget=forms.PasswordInput)
+    password = pin_field(_("Code PIN initial (4 à 6 chiffres)"), _("À communiquer à l'employé : il s'en servira pour se connecter."))
+    password_confirm = pin_field(_("Confirmer le code PIN"))
 
     def __init__(self, *args, compte=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -92,7 +93,7 @@ class StaffCreateForm(BootstrapFormMixin, forms.Form):
         cleaned = super().clean()
         if cleaned.get("password") and cleaned.get("password_confirm"):
             if cleaned["password"] != cleaned["password_confirm"]:
-                self.add_error("password_confirm", _("Les mots de passe ne correspondent pas."))
+                self.add_error("password_confirm", _("Les deux codes PIN ne correspondent pas."))
         return cleaned
 
 

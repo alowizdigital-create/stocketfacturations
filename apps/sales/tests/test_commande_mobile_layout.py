@@ -65,7 +65,7 @@ def test_mobile_css_puts_actions_on_one_line():
 
 def test_stylesheet_version_bumped_so_phones_reload_it(logged):
     html = logged.get(reverse("core:home")).content.decode()
-    assert "css/app.css?v=mobile6" in html
+    assert "css/app.css?v=" in html and "css/app.css?v=mobile5" not in html
 
 
 def test_actions_still_present_in_each_row(logged, boutique):

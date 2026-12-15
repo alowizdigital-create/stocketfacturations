@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.utils.translation import gettext_lazy as _
 
+from apps.accounts.pin import pin_field
 from apps.core.forms import BootstrapFormMixin
 
 User = get_user_model()
@@ -37,8 +38,8 @@ class PlatformPasswordForm(BootstrapFormMixin, forms.Form):
     jamais lisible : seul un hash est stocké). Soumis aux mêmes règles de
     robustesse que partout ailleurs dans l'application."""
 
-    new_password1 = forms.CharField(label=_("Nouveau mot de passe"), widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
-    new_password2 = forms.CharField(label=_("Confirmer le mot de passe"), widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+    new_password1 = pin_field(_("Nouveau code PIN (4 à 6 chiffres)"))
+    new_password2 = pin_field(_("Confirmer le code PIN"))
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -50,7 +51,7 @@ class PlatformPasswordForm(BootstrapFormMixin, forms.Form):
         password2 = cleaned.get("new_password2")
         if password1 and password2:
             if password1 != password2:
-                self.add_error("new_password2", _("Les mots de passe ne correspondent pas."))
+                self.add_error("new_password2", _("Les deux codes PIN ne correspondent pas."))
             else:
                 try:
                     validate_password(password1, user=self.user)

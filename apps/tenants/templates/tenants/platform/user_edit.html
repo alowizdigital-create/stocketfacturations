@@ -38,9 +38,9 @@
 
     <div class="col-lg-6">
         <div class="card-app mb-3">
-            <div class="card-app-header">{% trans "Changer le mot de passe" %}</div>
+            <div class="card-app-header">{% trans "Changer le code PIN" %}</div>
             <div class="card-app-body">
-                <p class="text-muted small">{% trans "L'ancien mot de passe n'est jamais visible. En le remplaçant, toutes les sessions ouvertes de cet utilisateur sont déconnectées." %}</p>
+                <p class="text-muted small">{% trans "L'ancien code n'est jamais visible. En le remplaçant, toutes les sessions ouvertes de cet utilisateur sont déconnectées." %}</p>
                 <form method="post" autocomplete="off">
                     {% csrf_token %}
                     <input type="hidden" name="form_name" value="password">
@@ -52,7 +52,7 @@
                         {{ field.errors }}
                     </div>
                     {% endfor %}
-                    <button type="submit" class="btn btn-warning">{% trans "Définir le mot de passe" %}</button>
+                    <button type="submit" class="btn btn-warning">{% trans "Définir le code PIN" %}</button>
                 </form>
             </div>
         </div>

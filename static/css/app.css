@@ -490,3 +490,7 @@ a.stat-card:hover, a.stat-card:focus-visible {
   .cmd-table tbody tr:hover { background: transparent; }
   .cmd-table tbody tr > td[colspan] { grid-column: 1 / -1; display: block; }
 }
+
+/* Code PIN : chiffres espacés, plus lisibles à la saisie. */
+.pin-input { letter-spacing: .35em; font-variant-numeric: tabular-nums; max-width: 16rem; }
+.auth-card .pin-input { max-width: none; }

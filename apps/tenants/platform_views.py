@@ -166,7 +166,7 @@ def platform_user_edit(request, user_id):
                     update_session_auth_hash(request, target)
                 messages.success(
                     request,
-                    _("Mot de passe de %(email)s modifié — ses sessions ouvertes ont été déconnectées.")
+                    _("Code PIN de %(email)s modifié — ses sessions ouvertes ont été déconnectées.")
                     % {"email": target.email},
                 )
                 return redirect("platform_admin:user_edit", user_id=target.pk)

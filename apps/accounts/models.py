@@ -63,3 +63,16 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def get_short_name(self):
         return self.first_name or self.email
+
+
+class LoginAttempt(models.Model):
+    """Connexion ratée (code PIN faux) — sert au blocage temporaire,
+    voir apps.accounts.throttle. Effacé après une connexion réussie."""
+
+    email = models.CharField(max_length=254, blank=True, db_index=True)
+    ip = models.CharField(max_length=45, blank=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = _("connexion ratée")
+        verbose_name_plural = _("connexions ratées")

@@ -1,0 +1,173 @@
+"""Code PIN (4 à 6 chiffres) à la place du mot de passe + blocage après
+plusieurs essais ratés."""
+from datetime import timedelta
+
+import pytest
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
+
+from apps.accounts import throttle
+from apps.accounts.models import LoginAttempt, User
+from apps.sync.tests.factories import BoutiqueFactory
+from apps.tenants.models import Membership
+
+def _login_url():
+    return reverse("accounts:login")
+
+
+@pytest.mark.parametrize("pin", ["4829", "48291", "482915", "0472"])
+def test_valid_pins(pin):
+    validate_password(pin)
+
+
+@pytest.mark.parametrize("pin", [
+    "123", "1234567", "12a4", "abcd", "48 29", "",
+    "0000", "111111", "1234", "123456", "9876", "654321",
+])
+def test_invalid_pins(pin):
+    with pytest.raises(ValidationError):
+        validate_password(pin)
+
+
+def _user(email="pin@test.com", pin="4829"):
+    return User.objects.create_user(email=email, password=pin)
+
+
+@pytest.mark.django_db
+def test_login_with_pin(client):
+    _user()
+    r = client.post(_login_url(), {"username": "pin@test.com", "password": "4829"})
+    assert r.status_code == 302
+    assert "_auth_user_id" in client.session
+
+
+@pytest.mark.django_db
+def test_old_password_still_accepted(client):
+    """Les comptes existants gardent leur ancien mot de passe jusqu'au changement."""
+    User.objects.create_user(email="ancien@test.com", password="ancien-mot-de-passe-42")
+    r = client.post(_login_url(), {"username": "ancien@test.com", "password": "ancien-mot-de-passe-42"})
+    assert r.status_code == 302
+
+
+@pytest.mark.django_db
+def test_login_page_mentions_pin(client):
+    html = client.get(_login_url()).content.decode()
+    assert "Code PIN" in html and "Code PIN oublié" in html
+
+
+@pytest.mark.django_db
+def test_lockout_after_five_failures(client):
+    _user()
+    for _ in range(5):
+        r = client.post(_login_url(), {"username": "pin@test.com", "password": "0001"})
+        assert r.status_code == 200
+    # Même le bon PIN est refusé pendant le blocage.
+    r = client.post(_login_url(), {"username": "PIN@test.com", "password": "4829"})
+    assert r.status_code == 200
+    assert "Trop d&#x27;essais" in r.content.decode() or "Trop d'essais" in r.content.decode()
+    assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+def test_lockout_expires(client):
+    _user()
+    for _ in range(5):
+        client.post(_login_url(), {"username": "pin@test.com", "password": "0001"})
+    LoginAttempt.objects.update(created_at=timezone.now() - timedelta(minutes=16))
+    r = client.post(_login_url(), {"username": "pin@test.com", "password": "4829"})
+    assert r.status_code == 302
+
+
+@pytest.mark.django_db
+def test_success_clears_failures(client):
+    _user()
+    for _ in range(4):
+        client.post(_login_url(), {"username": "pin@test.com", "password": "0001"})
+    assert client.post(_login_url(), {"username": "pin@test.com", "password": "4829"}).status_code == 302
+    assert not LoginAttempt.objects.filter(email="pin@test.com").exists()
+
+
+@pytest.mark.django_db
+def test_lockout_by_ip():
+    for i in range(throttle.MAX_FAILURES_PER_IP):
+        throttle.record_failure(f"u{i}@test.com", "203.0.113.9")
+    assert throttle.minutes_locked("autre@test.com", "203.0.113.9") > 0
+    assert throttle.minutes_locked("autre@test.com", "198.51.100.1") == 0
+
+
+def test_client_ip_uses_last_forwarded_entry(rf):
+    request = rf.get("/", HTTP_X_FORWARDED_FOR="1.2.3.4, 203.0.113.9", REMOTE_ADDR="10.0.0.2")
+    assert throttle.client_ip(request) == "203.0.113.9"
+    assert throttle.client_ip(rf.get("/", REMOTE_ADDR="10.0.0.2")) == "10.0.0.2"
+
+
+@pytest.mark.django_db
+def test_admin_login_is_throttled(client):
+    User.objects.create_superuser(email="root@test.com", password="4829")
+    for _ in range(5):
+        client.post("/admin/login/", {"username": "root@test.com", "password": "0001"})
+    r = client.post("/admin/login/", {"username": "root@test.com", "password": "4829"})
+    assert r.status_code == 200 and "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+def test_signup_requires_pin(client):
+    data = {
+        "entreprise_name": "E", "boutique_name": "B", "devise": "XAF", "country": "",
+        "email": "new@test.com", "password": "motdepasse123", "password_confirm": "motdepasse123",
+    }
+    r = client.post(reverse("tenants:signup"), data)
+    assert r.status_code == 200 and not User.objects.filter(email="new@test.com").exists()
+    assert "chiffres" in r.content.decode()
+    data.update(password="482915", password_confirm="482915")
+    r = client.post(reverse("tenants:signup"), data)
+    assert User.objects.filter(email="new@test.com").exists()
+    assert User.objects.get(email="new@test.com").check_password("482915")
+
+
+@pytest.mark.django_db
+def test_signup_pin_field_uses_numeric_keyboard(client):
+    html = client.get(reverse("tenants:signup")).content.decode()
+    assert 'inputmode="numeric"' in html and 'maxlength="6"' in html
+
+
+@pytest.mark.django_db
+def test_staff_create_requires_pin(client):
+    boutique = BoutiqueFactory()
+    admin = User.objects.create_user(email="adm@test.com", password="4829")
+    Membership.objects.create(user=admin, boutique=boutique, role=Membership.ADMIN_COMPTE)
+    client.force_login(admin)
+    data = {
+        "first_name": "Ali", "last_name": "", "email": "emp@test.com",
+        "boutique": str(boutique.id), "role": Membership.CAISSIER,
+        "password": "1234", "password_confirm": "1234",
+    }
+    client.post(reverse("tenants:staff_create"), data)
+    assert not User.objects.filter(email="emp@test.com").exists()
+    data.update(password="7351", password_confirm="7351")
+    client.post(reverse("tenants:staff_create"), data)
+    user = User.objects.filter(email="emp@test.com").first()
+    assert user is not None and user.check_password("7351")
+
+
+@pytest.mark.django_db
+def test_password_reset_sets_pin(client):
+    user = _user()
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+    url = reverse("accounts:password_reset_confirm", args=[uid, token])
+    r = client.get(url, follow=True)
+    set_url = r.redirect_chain[-1][0] if r.redirect_chain else url
+    html = r.content.decode()
+    assert "Nouveau code PIN" in html and 'inputmode="numeric"' in html
+    r = client.post(set_url, {"new_password1": "abcdefgh1", "new_password2": "abcdefgh1"})
+    user.refresh_from_db()
+    assert user.check_password("4829")
+    client.post(set_url, {"new_password1": "5173", "new_password2": "5173"})
+    user.refresh_from_db()
+    assert user.check_password("5173")
