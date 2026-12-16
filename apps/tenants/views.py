@@ -191,9 +191,10 @@ def staff_update(request, membership_id):
         form = StaffUpdateForm(request.POST, instance=membership, compte=request.compte)
         if form.is_valid():
             form.save()
-            messages.success(
-                request, _("Accès de %(email)s mis à jour.") % {"email": membership.user.email}
-            )
+            msg = _("Accès de %(email)s mis à jour.") % {"email": membership.user.email}
+            if form.cleaned_data.get("new_pin"):
+                msg += " " + str(_("Son nouveau code PIN est enregistré : transmettez-le-lui."))
+            messages.success(request, msg)
             return redirect("tenants:staff_list")
     else:
         form = StaffUpdateForm(instance=membership, compte=request.compte)

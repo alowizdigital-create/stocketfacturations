@@ -253,3 +253,53 @@ def test_username_is_synced_to_offline_posts():
     from apps.sync.serializers import UserPullSerializer
     user = User.objects.create_user(email="s@test.com", username="sync.user", password="4829")
     assert UserPullSerializer(user).data["username"] == "sync.user"
+
+
+# --- changement du code PIN d'un employé par l'admin -------------------------------------
+
+def _staff_setup(client):
+    boutique = BoutiqueFactory()
+    admin = User.objects.create_user(email="adm2@test.com", password="4829")
+    Membership.objects.create(user=admin, boutique=boutique, role=Membership.ADMIN_COMPTE)
+    employe = User.objects.create_user(email="emp2@test.com", username="emp2", password="ancien-mdp-42")
+    m = Membership.objects.create(user=employe, boutique=boutique, role=Membership.CAISSIER)
+    client.force_login(admin)
+    data = {"username": "emp2", "boutique": str(boutique.id), "role": Membership.CAISSIER, "is_active": "on"}
+    return employe, m, data
+
+
+@pytest.mark.django_db
+def test_admin_changes_employee_pin(client):
+    employe, m, data = _staff_setup(client)
+    html = client.get(reverse("tenants:staff_update", args=[m.id])).content.decode()
+    assert "Nouveau code PIN" in html
+    r = client.post(reverse("tenants:staff_update", args=[m.id]), {**data, "new_pin": "6284", "new_pin_confirm": "6284"})
+    assert r.status_code == 302
+    employe.refresh_from_db()
+    assert employe.check_password("6284")
+
+
+@pytest.mark.django_db
+def test_empty_pin_keeps_current_password(client):
+    employe, m, data = _staff_setup(client)
+    assert client.post(reverse("tenants:staff_update", args=[m.id]), data).status_code == 302
+    employe.refresh_from_db()
+    assert employe.check_password("ancien-mdp-42")
+
+
+@pytest.mark.parametrize("pin, confirm", [("6284", "6285"), ("1234", "1234"), ("ab12", "ab12")])
+@pytest.mark.django_db
+def test_invalid_employee_pin_is_refused(client, pin, confirm):
+    employe, m, data = _staff_setup(client)
+    r = client.post(reverse("tenants:staff_update", args=[m.id]), {**data, "new_pin": pin, "new_pin_confirm": confirm})
+    assert r.status_code == 200
+    employe.refresh_from_db()
+    assert employe.check_password("ancien-mdp-42")
+
+
+@pytest.mark.django_db
+def test_pin_change_hidden_offline(client, settings):
+    employe, m, data = _staff_setup(client)
+    settings.IS_OFFLINE = True
+    from apps.tenants.forms import StaffUpdateForm
+    assert "new_pin" not in StaffUpdateForm(instance=m).fields

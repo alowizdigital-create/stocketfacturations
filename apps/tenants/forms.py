@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django import forms
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.utils.translation import gettext_lazy as _
@@ -183,6 +184,11 @@ class StaffAttachForm(BootstrapFormMixin, forms.Form):
 
 class StaffUpdateForm(BootstrapFormMixin, forms.ModelForm):
     username = username_field(required=False)
+    new_pin = pin_field(
+        _("Nouveau code PIN (facultatif)"),
+        _("Laissez vide pour garder son code actuel. S'il est changé, l'employé est déconnecté partout."),
+    )
+    new_pin_confirm = pin_field(_("Confirmer le nouveau code PIN"))
 
     class Meta:
         model = Membership
@@ -195,6 +201,26 @@ class StaffUpdateForm(BootstrapFormMixin, forms.ModelForm):
             self.fields["boutique"].queryset = Boutique.objects.filter(compte=compte, is_active=True)
         if self.instance.pk:
             self.fields["username"].initial = self.instance.user.username
+        self.fields["new_pin"].required = False
+        self.fields["new_pin_confirm"].required = False
+        if settings.IS_OFFLINE:
+            # Un code changé sur le poste hors-ligne ne remonterait jamais au
+            # serveur (les comptes ne sont synchronisés que dans l'autre sens).
+            del self.fields["new_pin"]
+            del self.fields["new_pin_confirm"]
+
+    def clean(self):
+        cleaned = super().clean()
+        pin, confirm = cleaned.get("new_pin"), cleaned.get("new_pin_confirm")
+        if pin or confirm:
+            if pin != confirm:
+                self.add_error("new_pin_confirm", _("Les deux codes PIN ne correspondent pas."))
+            else:
+                try:
+                    validate_password(pin, user=self.instance.user)
+                except forms.ValidationError as exc:
+                    self.add_error("new_pin", exc)
+        return cleaned
 
     def clean_username(self):
         value = self.cleaned_data.get("username")
@@ -205,9 +231,16 @@ class StaffUpdateForm(BootstrapFormMixin, forms.ModelForm):
     def save(self, commit=True):
         membership = super().save(commit=commit)
         user = membership.user
-        if commit and user.username != self.cleaned_data.get("username"):
-            user.username = self.cleaned_data.get("username")
-            user.save(update_fields=["username", "updated_at"])
+        if commit:
+            changed = []
+            if user.username != self.cleaned_data.get("username"):
+                user.username = self.cleaned_data.get("username")
+                changed.append("username")
+            if self.cleaned_data.get("new_pin"):
+                user.set_password(self.cleaned_data["new_pin"])
+                changed.append("password")
+            if changed:
+                user.save(update_fields=[*changed, "updated_at"])
         return membership
 
 
