@@ -303,3 +303,56 @@ def test_pin_change_hidden_offline(client, settings):
     settings.IS_OFFLINE = True
     from apps.tenants.forms import StaffUpdateForm
     assert "new_pin" not in StaffUpdateForm(instance=m).fields
+
+
+# --- employé sans adresse e-mail -----------------------------------------------------------
+
+@pytest.mark.django_db
+def test_staff_created_without_email_can_log_in(client):
+    boutique = BoutiqueFactory()
+    admin = User.objects.create_user(email="adm3@test.com", password="4829")
+    Membership.objects.create(user=admin, boutique=boutique, role=Membership.ADMIN_COMPTE)
+    client.force_login(admin)
+    html = client.get(reverse("tenants:staff_create")).content.decode()
+    assert "(facultatif)" in html
+    for name, pin in (("caisse.un", "7351"), ("caisse.deux", "8462")):
+        r = client.post(reverse("tenants:staff_create"), {
+            "first_name": "C", "last_name": "", "username": name, "email": "",
+            "boutique": str(boutique.id), "role": Membership.CAISSIER,
+            "password": pin, "password_confirm": pin,
+        })
+        assert r.status_code == 302, r.content.decode()[:500]
+    assert User.objects.filter(username="caisse.deux", email__isnull=True).exists()
+    # liste de l'équipe : jamais « None »
+    html = client.get(reverse("tenants:staff_list")).content.decode()
+    assert "caisse.un" in html and "None" not in html
+    client.logout()
+    assert client.post(reverse("accounts:login"), {"username": "caisse.un", "password": "7351"}).status_code == 302
+
+
+@pytest.mark.django_db
+def test_user_without_email_display_name():
+    u = User.objects.create_user(email=None, username="sans.mail", password="4829")
+    assert str(u) == "sans.mail" and u.get_short_name() == "sans.mail"
+
+
+def test_user_needs_email_or_username():
+    with pytest.raises(ValueError):
+        User.objects.create_user(email=None, password="4829")
+
+
+@pytest.mark.django_db
+def test_lockout_for_user_without_email(client):
+    User.objects.create_user(email=None, username="sans.mail", password="4829")
+    for _ in range(5):
+        client.post(reverse("accounts:login"), {"username": "sans.mail", "password": "0001"})
+    r = client.post(reverse("accounts:login"), {"username": "sans.mail", "password": "4829"})
+    assert r.status_code == 200 and "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+def test_user_without_email_is_synced():
+    from apps.sync.serializers import UserPullSerializer
+    u = User.objects.create_user(email=None, username="sans.mail", password="4829")
+    data = UserPullSerializer(u).data
+    assert data["email"] is None and data["username"] == "sans.mail"

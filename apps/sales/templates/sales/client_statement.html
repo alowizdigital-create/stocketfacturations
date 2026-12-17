@@ -56,7 +56,7 @@
         {% for reminder in reminder_history %}
         <div class="d-flex justify-content-between py-1 small">
             <span>{{ reminder.created_at|date:"d/m/Y H:i" }} — {% if reminder.invoice %}{{ reminder.invoice.number }}{% else %}{% trans "Relevé complet" %}{% endif %} ({{ reminder.amount }} {{ reminder.currency }})</span>
-            <span class="text-muted">{% if reminder.sent_by %}{{ reminder.sent_by.get_full_name|default:reminder.sent_by.email }}{% endif %}</span>
+            <span class="text-muted">{% if reminder.sent_by %}{{ reminder.sent_by.get_display_name }}{% endif %}</span>
         </div>
         {% endfor %}
     </div>

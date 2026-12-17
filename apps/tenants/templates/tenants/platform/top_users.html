@@ -25,10 +25,10 @@
                 <td class="fw-semibold text-muted">#{{ forloop.counter }}</td>
                 <td>
                     <div class="fw-semibold">
-                        {{ row.user.get_full_name|default:row.user.email }}
+                        {{ row.user.get_display_name }}
                         {% if row.user.is_superuser %}<span class="badge-status badge-purple">{% trans "Plateforme" %}</span>{% endif %}
                     </div>
-                    <div class="text-muted small">{{ row.user.email }}</div>
+                    <div class="text-muted small">{{ row.user.email|default:'' }}</div>
                 </td>
                 <td class="d-none d-md-table-cell text-muted small">{{ row.company_names|join:", "|default:"—" }}</td>
                 <td class="d-none d-lg-table-cell text-muted">{{ row.user.last_login|date:"d/m/Y H:i"|default:"—" }}</td>

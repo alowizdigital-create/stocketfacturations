@@ -73,7 +73,10 @@ class StaffCreateForm(BootstrapFormMixin, forms.Form):
     first_name = forms.CharField(label=_("Prénom"), max_length=150)
     last_name = forms.CharField(label=_("Nom"), max_length=150, required=False)
     username = username_field(label=_("Nom d'utilisateur de l'employé"))
-    email = forms.EmailField(label=_("Email de l'employé"), help_text=_("Sert à retrouver son code PIN s'il l'oublie."))
+    email = forms.EmailField(
+        label=_("Email de l'employé (facultatif)"), required=False,
+        help_text=_("Sans e-mail, il ne pourra pas utiliser « code PIN oublié » : c'est vous qui changerez son code."),
+    )
     boutique = forms.ModelChoiceField(queryset=Boutique.objects.none(), label=_("Boutique"))
     role = forms.ChoiceField(choices=Membership.ROLE_CHOICES, label=_("Rôle"))
     password = pin_field(_("Code PIN initial (4 à 6 chiffres)"), _("À communiquer à l'employé : il s'en servira pour se connecter."))
@@ -86,8 +89,10 @@ class StaffCreateForm(BootstrapFormMixin, forms.Form):
             self.fields["boutique"].queryset = Boutique.objects.filter(compte=compte, is_active=True)
 
     def clean_email(self):
-        email = self.cleaned_data["email"].lower()
-        if User.objects.filter(email=email).exists():
+        email = (self.cleaned_data.get("email") or "").lower()
+        if not email:
+            return None
+        if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError(_("Un compte existe déjà avec cet email."))
         return email
 

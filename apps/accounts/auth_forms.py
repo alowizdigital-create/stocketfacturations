@@ -5,7 +5,7 @@ from django.utils.translation import gettext, gettext_lazy as _
 
 from . import throttle
 from .pin import pin_widget
-from .username import resolve_login
+from .username import normalize, throttle_key
 
 
 class ThrottledLoginMixin:
@@ -15,9 +15,10 @@ class ThrottledLoginMixin:
     def clean(self):
         # Nom d'utilisateur ou e-mail -> e-mail du compte : le blocage compte
         # les essais ensemble, quelle que soit la façon de s'identifier.
-        email = resolve_login(self.cleaned_data.get("username", ""))
+        identifier = normalize(self.cleaned_data.get("username", ""))
         if "username" in self.cleaned_data:
-            self.cleaned_data["username"] = email
+            self.cleaned_data["username"] = identifier
+        email = throttle_key(identifier)
         ip = throttle.client_ip(self.request)
         wait = throttle.minutes_locked(email, ip)
         if wait:

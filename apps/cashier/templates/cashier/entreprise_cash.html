@@ -22,8 +22,8 @@
                 {% for row in group.rows %}
                 <tr>
                     <td>
-                        <div class="fw-semibold">{{ row.membership.user.get_full_name|default:row.membership.user.email }}</div>
-                        <div class="text-muted small">{{ row.membership.user.email }}</div>
+                        <div class="fw-semibold">{{ row.membership.user.get_display_name }}</div>
+                        <div class="text-muted small">{{ row.membership.user.email|default:'' }}</div>
                     </td>
                     <td><span class="badge-status badge-purple">{{ row.membership.get_role_display }}</span></td>
                     <td class="{% if row.balance < 0 %}text-danger fw-semibold{% endif %}">{{ row.balance }} {{ group.boutique.devise }}</td>

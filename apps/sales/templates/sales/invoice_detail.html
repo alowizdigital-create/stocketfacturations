@@ -100,7 +100,7 @@
                     {% blocktrans trimmed with date=invoice.delivered_at|date:"d/m/Y H:i" %}Livrée le {{ date }}{% endblocktrans %}
                 </span>
                 {% if invoice.delivered_by %}
-                <br><span class="text-muted small">{% blocktrans trimmed with name=invoice.delivered_by.get_full_name|default:invoice.delivered_by.email %}par {{ name }}{% endblocktrans %}</span>
+                <br><span class="text-muted small">{% blocktrans trimmed with name=invoice.delivered_by.get_display_name %}par {{ name }}{% endblocktrans %}</span>
                 {% endif %}
                 {% if request.is_compte_admin %}
                 <form method="post" action="{% url 'sales:commande_mark_en_cours' invoice.id %}" class="mt-1">

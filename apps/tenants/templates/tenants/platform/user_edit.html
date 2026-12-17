@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% block title %}{{ target.get_full_name|default:target.email }}{% endblock %}
+{% block title %}{{ target.get_display_name }}{% endblock %}
 {% block content %}
 <div class="page-header">
     <div>
-        <h1>{{ target.get_full_name|default:target.email }}</h1>
+        <h1>{{ target.get_display_name }}</h1>
         <div class="text-muted">{% blocktrans trimmed with d=target.date_joined|date:"d/m/Y" %}Inscrit le {{ d }}{% endblocktrans %}</div>
     </div>
     <a href="{% url 'platform_admin:user_list' %}" class="btn btn-outline-secondary">{% trans "Retour" %}</a>

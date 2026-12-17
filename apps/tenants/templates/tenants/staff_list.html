@@ -33,8 +33,8 @@
             {% for m in memberships %}
             <tr>
                 <td>
-                    <div class="fw-semibold">{{ m.user.get_full_name|default:m.user.email }}</div>
-                    <div class="text-muted small">{% if m.user.username %}<i class="bi bi-person-badge"></i> {{ m.user.username }} · {% endif %}{{ m.user.email }}</div>
+                    <div class="fw-semibold">{{ m.user.get_display_name }}</div>
+                    <div class="text-muted small">{% if m.user.username %}<i class="bi bi-person-badge"></i> {{ m.user.username }} · {% endif %}{{ m.user.email|default:'' }}</div>
                 </td>
                 <td class="d-none d-md-table-cell">{{ m.boutique.name }}</td>
                 <td><span class="badge-status badge-purple">{{ m.get_role_display }}</span></td>

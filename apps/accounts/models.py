@@ -10,9 +10,11 @@ class UserManager(BaseUserManager):
     use_in_migrations = True
 
     def _create_user(self, email, password, **extra_fields):
-        if not email:
-            raise ValueError("L'email est obligatoire.")
-        email = self.normalize_email(email)
+        # E-mail facultatif pour un employé, mais il faut au moins un moyen
+        # de s'identifier : e-mail ou nom d'utilisateur.
+        if not email and not extra_fields.get("username"):
+            raise ValueError("L'email ou le nom d'utilisateur est obligatoire.")
+        email = self.normalize_email(email) if email else None
         user = self.model(email=email, **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
@@ -35,7 +37,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     collision d'identifiant avec le serveur central."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    email = models.EmailField(unique=True)
+    # Facultatif : un employé peut n'avoir qu'un nom d'utilisateur (sans
+    # e-mail, il ne peut pas utiliser « code PIN oublié » : l'admin le change).
+    # NULL et pas "" : plusieurs comptes sans e-mail doivent rester uniques.
+    email = models.EmailField(unique=True, null=True, blank=True)
     # Identifiant de connexion court (avec le code PIN), unique sur toute la
     # plateforme, toujours en minuscules — voir apps.accounts.username.
     # Facultatif : les comptes qui n'en ont pas se connectent avec l'e-mail.
@@ -60,13 +65,17 @@ class User(AbstractBaseUser, PermissionsMixin):
         verbose_name_plural = _("utilisateurs")
 
     def __str__(self):
-        return self.get_full_name() or self.email
+        return self.get_display_name()
+
+    def get_display_name(self):
+        """Nom à afficher : nom complet, sinon nom d'utilisateur, sinon e-mail."""
+        return self.get_full_name() or self.username or self.email or ""
 
     def get_full_name(self):
         return f"{self.first_name} {self.last_name}".strip()
 
     def get_short_name(self):
-        return self.first_name or self.email
+        return self.first_name or self.username or self.email or ""
 
 
 class LoginAttempt(models.Model):

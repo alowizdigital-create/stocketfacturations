@@ -135,7 +135,7 @@ def staff_create(request):
             messages.success(
                 request,
                 _("Compte créé. %(name)s se connecte avec le nom d'utilisateur « %(username)s » et son code PIN.")
-                % {"name": user.get_full_name() or user.email, "username": user.username},
+                % {"name": user.get_display_name(), "username": user.username},
             )
             return redirect("tenants:staff_list")
     else:
@@ -162,7 +162,7 @@ def staff_attach_boutique(request):
             messages.success(
                 request,
                 _("%(email)s a maintenant accès à %(boutique)s.") % {
-                    "email": form.cleaned_data["user"].email,
+                    "email": form.cleaned_data["user"].get_display_name(),
                     "boutique": form.cleaned_data["boutique"].name,
                 },
             )
@@ -191,7 +191,7 @@ def staff_update(request, membership_id):
         form = StaffUpdateForm(request.POST, instance=membership, compte=request.compte)
         if form.is_valid():
             form.save()
-            msg = _("Accès de %(email)s mis à jour.") % {"email": membership.user.email}
+            msg = _("Accès de %(email)s mis à jour.") % {"email": membership.user.get_display_name()}
             if form.cleaned_data.get("new_pin"):
                 msg += " " + str(_("Son nouveau code PIN est enregistré : transmettez-le-lui."))
             messages.success(request, msg)
@@ -201,7 +201,7 @@ def staff_update(request, membership_id):
     return render(
         request,
         "tenants/staff_form.html",
-        {"form": form, "title": _("Modifier l'accès de %(email)s") % {"email": membership.user.email}},
+        {"form": form, "title": _("Modifier l'accès de %(email)s") % {"email": membership.user.get_display_name()}},
     )
 
 

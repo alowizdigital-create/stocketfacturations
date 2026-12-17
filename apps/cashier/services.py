@@ -13,7 +13,7 @@ from .models import CashMovement, CashSession, CashTransfer, PersonalCashMovemen
 
 
 def _display_name(user):
-    return user.get_full_name() or user.email
+    return user.get_display_name()
 
 
 @transaction.atomic

@@ -77,7 +77,7 @@
                 </td>
                 <td>{{ expense.get_category_display }}</td>
                 <td class="text-end fw-semibold">{{ expense.amount }}</td>
-                <td>{% if expense.created_by %}{{ expense.created_by.get_full_name|default:expense.created_by.email }}{% else %}—{% endif %}</td>
+                <td>{% if expense.created_by %}{{ expense.created_by.get_display_name }}{% else %}—{% endif %}</td>
                 <td class="text-end">
                     {% if request.boutique_role == "ADMIN_COMPTE" and not expense.is_cancelled and not IS_OFFLINE %}
                     <form method="post" action="{% url 'purchasing:expense_cancel' expense.id %}" class="d-inline" onsubmit="return confirm('{% trans "Annuler cette dépense ?" %}');">

@@ -80,6 +80,8 @@ AUTH_USER_MODEL = "accounts.User"
 
 # Le « mot de passe » est un code PIN de 4 à 6 chiffres (apps.accounts.pin),
 # protégé par un blocage après 5 essais ratés (apps.accounts.throttle).
+AUTHENTICATION_BACKENDS = ["apps.accounts.backends.UsernameOrEmailBackend"]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "apps.accounts.pin.PinValidator"},
 ]

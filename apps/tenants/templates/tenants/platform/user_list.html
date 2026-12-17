@@ -34,8 +34,8 @@
             {% for u in page %}
             <tr>
                 <td>
-                    <div class="fw-semibold">{{ u.get_full_name|default:u.email }}{% if u.is_superuser %} <span class="badge-status badge-purple">{% trans "Plateforme" %}</span>{% endif %}</div>
-                    <div class="text-muted small">{{ u.email }}</div>
+                    <div class="fw-semibold">{{ u.get_display_name }}{% if u.is_superuser %} <span class="badge-status badge-purple">{% trans "Plateforme" %}</span>{% endif %}</div>
+                    <div class="text-muted small">{{ u.email|default:'' }}</div>
                 </td>
                 <td class="d-none d-md-table-cell text-muted small">{{ u.company_names|join:", "|default:"—" }}</td>
                 <td>

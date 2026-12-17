@@ -36,7 +36,11 @@ class PlatformUserForm(BootstrapFormMixin, forms.ModelForm):
         return validate_username(value, exclude_user=self.instance)
 
     def clean_email(self):
-        email = self.cleaned_data["email"].strip().lower()
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        if not email:
+            if not self.cleaned_data.get("username"):
+                raise forms.ValidationError(_("Il faut au moins un e-mail ou un nom d'utilisateur."))
+            return None
         if User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError(_("Un autre compte utilise déjà cet e-mail."))
         return email

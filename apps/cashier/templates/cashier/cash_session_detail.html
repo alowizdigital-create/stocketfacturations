@@ -9,7 +9,7 @@
                 {{ session.get_status_display }}
             </span>
         </h1>
-        <div class="text-muted">{% trans "Ouverte le" %} {{ session.opened_at|date:"d/m/Y H:i" }}{% if session.opened_by %} — {{ session.opened_by.get_full_name|default:session.opened_by.email }}{% endif %}</div>
+        <div class="text-muted">{% trans "Ouverte le" %} {{ session.opened_at|date:"d/m/Y H:i" }}{% if session.opened_by %} — {{ session.opened_by.get_display_name }}{% endif %}</div>
     </div>
     <a href="{% url 'cashier:session_list' %}" class="btn btn-outline-secondary"><i class="bi bi-clock-history"></i> {% trans "Historique" %}</a>
 </div>
@@ -87,7 +87,7 @@
                     </td>
                     <td>{{ movement.amount }} {{ request.boutique.devise }}</td>
                     <td>{{ movement.reason }}</td>
-                    <td class="d-none d-sm-table-cell text-muted">{{ movement.created_by.get_full_name|default:movement.created_by.email|default:"—" }}</td>
+                    <td class="d-none d-sm-table-cell text-muted">{{ movement.created_by.get_display_name|default:"—" }}</td>
                 </tr>
                 {% empty %}
                 <tr><td colspan="5" class="text-muted text-center py-4">{% trans "Aucun mouvement manuel pour cette session." %}</td></tr>

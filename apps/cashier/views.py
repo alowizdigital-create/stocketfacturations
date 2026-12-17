@@ -180,7 +180,7 @@ def cash_transfer_create(request):
                 _("Demande de transfert de %(amount)s %(currency)s envoyée à %(to)s — en attente de son acceptation.") % {
                     "amount": form.cleaned_data["amount"],
                     "currency": request.boutique.devise,
-                    "to": form.cleaned_data["to_user"].get_full_name() or form.cleaned_data["to_user"].email,
+                    "to": form.cleaned_data["to_user"].get_display_name(),
                 },
             )
         except ValueError as exc:

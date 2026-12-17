@@ -39,13 +39,12 @@ def username_field(required=True, label=None):
     )
 
 
-def resolve_login(identifier):
-    """Ce que tape l'utilisateur (nom d'utilisateur OU e-mail) -> e-mail du
-    compte, utilisé par l'authentification Django (USERNAME_FIELD=email)."""
+def throttle_key(identifier):
+    """Clé du blocage après codes faux : la même pour un compte, qu'on tape
+    son nom d'utilisateur ou son e-mail."""
     identifier = normalize(identifier)
-    if not identifier or "@" in identifier:
-        return identifier
-    email = (
-        get_user_model().objects.filter(username__iexact=identifier).values_list("email", flat=True).first()
-    )
-    return (email or identifier).lower()
+    if not identifier:
+        return ""
+    lookup = {"email__iexact": identifier} if "@" in identifier else {"username__iexact": identifier}
+    pk = get_user_model().objects.filter(**lookup).values_list("pk", flat=True).first()
+    return f"user:{pk}" if pk else identifier

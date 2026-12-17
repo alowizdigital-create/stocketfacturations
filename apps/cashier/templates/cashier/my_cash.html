@@ -31,7 +31,7 @@
         {% for t in pending_received %}
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 py-1 border-bottom">
             <div>
-                <div>{% blocktrans trimmed with name=t.from_user.get_full_name|default:t.from_user.email amount=t.amount currency=request.boutique.devise %}<strong>{{ amount }} {{ currency }}</strong> de {{ name }}{% endblocktrans %}</div>
+                <div>{% blocktrans trimmed with name=t.from_user.get_display_name amount=t.amount currency=request.boutique.devise %}<strong>{{ amount }} {{ currency }}</strong> de {{ name }}{% endblocktrans %}</div>
                 {% if t.reason %}<div class="text-muted small">{{ t.reason }}</div>{% endif %}
             </div>
             <div class="d-flex gap-2">
@@ -57,7 +57,7 @@
         {% for t in pending_sent %}
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 py-1 border-bottom">
             <div class="text-muted">
-                {% blocktrans trimmed with name=t.to_user.get_full_name|default:t.to_user.email amount=t.amount currency=request.boutique.devise %}<strong>{{ amount }} {{ currency }}</strong> vers {{ name }}{% endblocktrans %}
+                {% blocktrans trimmed with name=t.to_user.get_display_name amount=t.amount currency=request.boutique.devise %}<strong>{{ amount }} {{ currency }}</strong> vers {{ name }}{% endblocktrans %}
             </div>
             <form method="post" action="{% url 'cashier:transfer_reject' t.id %}">
                 {% csrf_token %}
@@ -87,9 +87,9 @@
                     <td class="text-muted">
                         {% if m.kind == 'TRANSFERT' %}
                             {% if m.type == 'DEBIT' %}
-                                {% blocktrans trimmed with name=m.counterparty.get_full_name|default:m.counterparty.email %}Envoyé à {{ name }}{% endblocktrans %}
+                                {% blocktrans trimmed with name=m.counterparty.get_display_name %}Envoyé à {{ name }}{% endblocktrans %}
                             {% else %}
-                                {% blocktrans trimmed with name=m.counterparty.get_full_name|default:m.counterparty.email %}Reçu de {{ name }}{% endblocktrans %}
+                                {% blocktrans trimmed with name=m.counterparty.get_display_name %}Reçu de {{ name }}{% endblocktrans %}
                             {% endif %}
                             {% if m.reason %} — {{ m.reason }}{% endif %}
                         {% elif m.kind == 'DEPENSE' %}

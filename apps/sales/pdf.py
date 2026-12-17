@@ -185,14 +185,32 @@ def _render_invoice_pdf_80mm(invoice):
     client_phone = invoice.client.phone if invoice.client else ""
     payment_methods = invoice.boutique.payment_methods
 
-    height = _estimate_height(
+    # Deux passes : on dessine d'abord sur une page volontairement trop
+    # haute pour mesurer la place réellement utilisée, puis on redessine sur
+    # une page de la hauteur EXACTE du contenu. Sur une imprimante thermique,
+    # chaque millimètre de page en trop sort en papier blanc.
+    estimate = _estimate_height(
         invoice, lines, payments, logo_sized, has_global_discount, client_phone, payment_methods
     )
+    probe_height = estimate + 200 * mm
+    used = probe_height - _draw_receipt(
+        pdfcanvas.Canvas(io.BytesIO(), pagesize=(PAGE_WIDTH, probe_height)), probe_height,
+        invoice, lines, payments, logo_sized, has_global_discount, client_phone, payment_methods,
+    )
+    height = used + MARGIN
 
     buffer = io.BytesIO()
     c = pdfcanvas.Canvas(buffer, pagesize=(PAGE_WIDTH, height))
-    w = _ReceiptWriter(c, height)
+    _draw_receipt(c, height, invoice, lines, payments, logo_sized, has_global_discount, client_phone, payment_methods)
+    c.showPage()
+    c.save()
+    return buffer.getvalue()
 
+
+def _draw_receipt(c, height, invoice, lines, payments, logo_sized, has_global_discount, client_phone, payment_methods):
+    """Dessine le ticket du haut vers le bas ; renvoie la position verticale
+    atteinte (sert à mesurer la hauteur réelle du contenu)."""
+    w = _ReceiptWriter(c, height)
     title = _document_title(invoice)
 
     if logo_sized is not None:
@@ -254,9 +272,7 @@ def _render_invoice_pdf_80mm(invoice):
     w.text("Merci pour la confiance!", align="center")
     w.text(invoice.boutique.name, font=FONT_SMALL, align="center")
 
-    c.showPage()
-    c.save()
-    return buffer.getvalue()
+    return w.y + LINE_HEIGHT - 1.5 * mm
 
 
 A4_MARGIN = 18 * mm

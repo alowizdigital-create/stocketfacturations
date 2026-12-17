@@ -15,7 +15,7 @@
         <div class="row g-3">
             <div class="col-md-3"><div class="text-muted small">{% trans "Fournisseur" %}</div><div class="fw-semibold">{{ purchase.supplier|default:"—" }}</div></div>
             <div class="col-md-3"><div class="text-muted small">{% trans "Référence fournisseur" %}</div><div class="fw-semibold">{{ purchase.reference|default:"—" }}</div></div>
-            <div class="col-md-3"><div class="text-muted small">{% trans "Enregistrée par" %}</div><div class="fw-semibold">{% if purchase.created_by %}{{ purchase.created_by.get_full_name|default:purchase.created_by.email }}{% else %}—{% endif %}</div></div>
+            <div class="col-md-3"><div class="text-muted small">{% trans "Enregistrée par" %}</div><div class="fw-semibold">{% if purchase.created_by %}{{ purchase.created_by.get_display_name }}{% else %}—{% endif %}</div></div>
             <div class="col-md-3"><div class="text-muted small">{% trans "Total" %}</div><div class="fw-semibold">{{ purchase.total_cost }} {{ request.boutique.devise }}</div></div>
             {% if purchase.note %}<div class="col-12"><div class="text-muted small">{% trans "Note" %}</div><div>{{ purchase.note }}</div></div>{% endif %}
         </div>
